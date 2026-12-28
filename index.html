@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Halbtax PLUS Tracker</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --surface: #F7F7F7;
+      --border: #D8D8D8;
+      --text: #111111;
+      --muted: #666666;
+      --sbb-red: #EB0000;
+      --green: #22C55E;
+      --input-h: 42px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      padding: 1.25rem;
+      line-height: 1.4;
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 1.25rem;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1.6fr 1.1fr 1.1fr;
+      gap: 1rem;
+      align-items: end;
+      margin-bottom: 0.75rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .field label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .field select,
+    .field input {
+      height: var(--input-h);
+      width: 100%;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0 0.75rem;
+      font-size: 0.9rem;
+      font-family: inherit;
+      outline: none;
+      color-scheme: light;
+      text-align: left;
+      direction: ltr;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    .field select:focus,
+    .field input:focus {
+      border-color: var(--sbb-red);
+    }
+
+    .meta-line {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 1.75rem;
+    }
+
+    .top-grid {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 2rem;
+      align-items: center;
+      margin-bottom: 1.75rem;
+    }
+
+    .gauge-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .gauge-caption {
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .gauge-caption .dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      vertical-align: middle;
+      margin: 0 4px 2px 6px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem 2rem;
+    }
+
+    .kpi-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 0.25rem;
+    }
+
+    .kpi-value {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.35rem;
+      white-space: nowrap;
+    }
+
+    .kpi-pill {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 500;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      color: var(--green);
+    }
+
+    .kpi-pill.neutral {
+      background: #EFEFEF;
+      color: var(--muted);
+    }
+
+    hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 1.5rem 0;
+    }
+
+    .chart-legend {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 1.25rem;
+      min-height: 28px;
+      margin-bottom: 0.6rem;
+      font-size: 0.78rem;
+      color: var(--text);
+    }
+
+    .chart-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      white-space: nowrap;
+    }
+
+    .chart-legend i {
+      display: inline-block;
+      width: 22px;
+      border-top: 2px solid;
+    }
+
+    .chart-legend .actual i { border-color: #EB0000; }
+    .chart-legend .target i { border-color: #666666; border-top-style: dotted; }
+    .chart-legend .projection i { border-color: #EAEAEA; border-top-style: dashed; }
+
+    #chart {
+      width: 100%;
+      height: 260px;
+      margin-top: 0.75rem;
+    }
+
+    @media (max-width: 600px) {
+      .controls { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; width: 100%; }
+      .field select,
+      .field input { appearance: none; -webkit-appearance: none; text-align: left; }
+      .top-grid { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: 1fr 1fr; }
+      .kpi-grid > div { min-width: 0; }
+      .kpi-grid > div:nth-child(2) { grid-column: auto; }
+      .field { width: 100%; min-width: 0; max-width: 100%; }
+      .field select,
+      .field input { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+      .kpi-value { font-size: clamp(1rem, 4.5vw, 1.25rem); }
+      #chart { height: 260px; }
+      .chart-legend { justify-content: space-between; gap: 0.35rem; font-size: 0.68rem; }
+      .chart-legend i { width: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Halbtax PLUS</h1>
+
+    <div class="controls">
+      <div class="field">
+        <label for="tier">Package Tier</label>
+        <select id="tier">
+          <option value="1000">Halbtax PLUS 1000 (CHF 800)</option>
+          <option value="2000" selected>Halbtax PLUS 2000 (CHF 1500)</option>
+          <option value="3000">Halbtax PLUS 3000 (CHF 2100)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="startDate">Start Date</label>
+        <input type="date" id="startDate" />
+      </div>
+
+      <div class="field">
+        <label for="spent">Spent So Far (CHF)</label>
+        <input type="number" id="spent" min="0" step="10" />
+      </div>
+    </div>
+
+    <div class="meta-line" id="metaLine"></div>
+
+    <div class="top-grid">
+      <div class="gauge-wrap">
+        <div id="gauge"></div>
+        <div class="gauge-caption" id="gaugeCaption"></div>
+      </div>
+
+      <div class="kpi-grid">
+        <div>
+          <div class="kpi-label">Total Spent</div>
+          <div class="kpi-value" id="kpiSpent">CHF 0.00</div>
+          <div class="kpi-pill neutral" id="kpiSpentSub">0.0% of 2,000</div>
+        </div>
+        <div>
+          <div class="kpi-label">Break-Even</div>
+          <div class="kpi-value" id="kpiBe">CHF 0.00 left</div>
+          <div class="kpi-pill" id="kpiBeSub">Deposit: CHF 1,500</div>
+        </div>
+        <div>
+          <div class="kpi-label">Effective Discount</div>
+          <div class="kpi-value" id="kpiDiscount">0.0%</div>
+          <div class="kpi-pill neutral" id="kpiDiscountSub">Max 25%</div>
+        </div>
+        <div>
+          <div class="kpi-label">Projected 12-Mo</div>
+          <div class="kpi-value" id="kpiProj">CHF 0</div>
+          <div class="kpi-pill" id="kpiProjSub">0/mo · BE 125 · Max 167</div>
+        </div>
+      </div>
+    </div>
+
+    <hr />
+    <div class="chart-legend" aria-label="Chart legend">
+      <span class="actual"><i></i>Actual</span>
+      <span class="target"><i></i>Target Pace</span>
+      <span class="projection"><i></i>Projection</span>
+    </div>
+    <div id="chart"></div>
+  </div>
+
+  <script>
+    // Point this to your public GCS CSV URL (or a local 'easyride_trips.csv' in the repo)
+    const CSV_URL = "https://storage.googleapis.com/project-4d692b79-d34b-467b-80c-halbtax-tracker/easyride_trips.csv";
+
+    const TIERS = {
+      "1000": { deposit: 800, credit: 1000 },
+      "2000": { deposit: 1500, credit: 2000 },
+      "3000": { deposit: 2100, credit: 3000 }
+    };
+
+    let allTrips = [];
+    let defaultSpent = 0;
+
+    function parseCHDate(str) {
+      const [d, m, y] = str.trim().split(".").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function fmtISO(d) {
+      return d.toISOString().slice(0, 10);
+    }
+
+    function fmtCH(d) {
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      return `${dd}.${mm}.${d.getFullYear()}`;
+    }
+
+    function parseCSV(text) {
+      const lines = text.trim().split(/\r?\n/);
+      if (lines.length < 2) return [];
+      const headers = lines[0].split(",");
+      const iDate = headers.indexOf("date");
+      const iTotal = headers.indexOf("daily_total_chf");
+
+      const seen = new Set();
+      const rows = [];
+      for (let i = 1; i < lines.length; i++) {
+        // Basic CSV split handling quoted commas
+        const cols = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || lines[i].split(",");
+        const key = `${(cols[iDate] || "").replace(/"/g, "")}|${(cols[iTotal] || "").replace(/"/g, "")}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const dt = parseCHDate((cols[iDate] || "").replace(/"/g, ""));
+        const total = parseFloat((cols[iTotal] || "0").replace(/"/g, "")) || 0;
+        if (!isNaN(dt.getTime())) rows.push({ dateObj: dt, total });
+      }
+      return rows.sort((a, b) => a.dateObj - b.dateObj);
+    }
+
+    function renderGauge(pctUsed, pctBe) {
+      const clamped = Math.min(Math.max(pctUsed, 0), 1);
+      const angleUsed = clamped * 360;
+      const angleBe = pctBe * 360;
+      const rArc = 94;
+      const circ = 2 * Math.PI * rArc;
+      const dashOffset = circ * (1 - clamped);
+
+      let ticks = "";
+      for (let i = 0; i < 60; i++) {
+        const ang = (i * 6 - 90) * (Math.PI / 180);
+        const isHour = i % 5 === 0;
+        const rIn = isHour ? 72 : 82;
+        const rOut = 88;
+        const x1 = (100 + rIn * Math.cos(ang)).toFixed(1);
+        const y1 = (100 + rIn * Math.sin(ang)).toFixed(1);
+        const x2 = (100 + rOut * Math.cos(ang)).toFixed(1);
+        const y2 = (100 + rOut * Math.sin(ang)).toFixed(1);
+        ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${isHour ? "#111111" : "#A0A0A0"}" stroke-width="${isHour ? 3.2 : 1}" />`;
+      }
+
+      const beRad = (angleBe - 90) * (Math.PI / 180);
+      const beX = (100 + rArc * Math.cos(beRad)).toFixed(1);
+      const beY = (100 + rArc * Math.sin(beRad)).toFixed(1);
+
+      const handRad = (angleUsed - 90) * (Math.PI / 180);
+      const hX = (100 + 66 * Math.cos(handRad)).toFixed(1);
+      const hY = (100 + 66 * Math.sin(handRad)).toFixed(1);
+      const dotX = hX;
+      const dotY = hY;
+
+      document.getElementById("gauge").innerHTML = `
+        <svg viewBox="0 0 200 200" width="180" height="180">
+          <circle cx="100" cy="100" r="${rArc}" fill="none" stroke="#D8D8D8" stroke-width="2.5" />
+          <circle cx="100" cy="100" r="${rArc}" fill="none" stroke="#EB0000" stroke-width="3"
+            stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}"
+            transform="rotate(-90 100 100)" />
+          ${ticks}
+          <circle cx="${beX}" cy="${beY}" r="3.8" fill="#22C55E" />
+          <line x1="100" y1="100" x2="${hX}" y2="${hY}" stroke="#EB0000" stroke-width="2.4" stroke-linecap="round" />
+          <circle cx="${dotX}" cy="${dotY}" r="4.5" fill="#EB0000" />
+          <circle cx="100" cy="100" r="3" fill="#EB0000" />
+        </svg>`;
+    }
+
+    function update() {
+      const tier = TIERS[document.getElementById("tier").value];
+      const kpiGrid = document.querySelector(".kpi-grid");
+      if (kpiGrid && kpiGrid.children[1]) {
+        kpiGrid.children[1].style.gridColumn = "auto";
+      }
+      const startDate = new Date(document.getElementById("startDate").value + "T00:00:00");
+      const expiryDate = new Date(startDate);
+      expiryDate.setDate(expiryDate.getDate() + 365);
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const cutoff = today < expiryDate ? today : expiryDate;
+
+      const elapsedDays = Math.max(1, Math.round((cutoff - startDate) / 86400000));
+      const remainingDays = Math.max(0, 365 - elapsedDays);
+
+      const filtered = allTrips.filter(t => t.dateObj >= startDate && t.dateObj <= expiryDate);
+      const csvSum = Number(filtered.reduce((s, t) => s + t.total, 0).toFixed(2));
+      const spentInput = document.getElementById("spent");
+      const totalSpent = parseFloat(spentInput.value) || 0;
+      const useCsvCurve = filtered.length > 0 && Math.abs(totalSpent - csvSum) < 0.01;
+
+      const pctUsed = totalSpent / tier.credit;
+      const pctBe = tier.deposit / tier.credit;
+      const beLeft = Math.max(0, tier.deposit - totalSpent);
+      const effDiscount = totalSpent > tier.deposit ? ((totalSpent - tier.deposit) / totalSpent) * 100 : 0;
+      const maxDiscount = ((tier.credit - tier.deposit) / tier.credit) * 100;
+      const proj12 = (totalSpent / elapsedDays) * 365;
+
+      document.getElementById("metaLine").textContent =
+        `${fmtCH(startDate)} – ${fmtCH(expiryDate)} · ${elapsedDays}d elapsed · ${remainingDays}d remaining`;
+
+      renderGauge(pctUsed, pctBe);
+      document.getElementById("gaugeCaption").innerHTML =
+        `${(pctUsed * 100).toFixed(1)}% USED <span class="dot"></span> BE ${(pctBe * 100).toFixed(0)}%`;
+
+      document.getElementById("kpiSpent").textContent = `CHF ${totalSpent.toLocaleString("en-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById("kpiSpentSub").textContent = `${(pctUsed * 100).toFixed(1)}% of ${tier.credit.toLocaleString("en-CH")}`;
+
+      document.getElementById("kpiBe").textContent = beLeft > 0
+        ? `CHF ${beLeft.toLocaleString("en-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} left`
+        : "Reached";
+      document.getElementById("kpiBeSub").textContent = `Deposit: CHF ${tier.deposit.toLocaleString("en-CH")}`;
+
+      document.getElementById("kpiDiscount").textContent = `${effDiscount.toFixed(1)}%`;
+      document.getElementById("kpiDiscountSub").textContent = `Max ${maxDiscount.toFixed(0)}%`;
+
+      document.getElementById("kpiProj").textContent = `CHF ${Math.round(proj12).toLocaleString("en-CH")}`;
+      document.getElementById("kpiProjSub").textContent =
+        `${Math.round(proj12 / 12)}/mo · BE ${Math.round(tier.deposit / 12)} · Max ${Math.round(tier.credit / 12)}`;
+
+      // Build Plotly traces
+      let actualX = [fmtISO(startDate), fmtISO(cutoff)];
+      let actualY = [0, totalSpent];
+      if (useCsvCurve) {
+        actualX = [fmtISO(startDate)];
+        actualY = [0];
+        let running = 0;
+        for (const t of filtered) {
+          running += t.total;
+          actualX.push(fmtISO(t.dateObj));
+          actualY.push(Number(running.toFixed(2)));
+        }
+        actualX.push(fmtISO(cutoff));
+        actualY.push(Number(running.toFixed(2)));
+      }
+
+      const traces = [
+        {
+          x: actualX, y: actualY, name: "Actual", mode: "lines",
+          line: { color: "#EB0000", width: 2.5, shape: useCsvCurve ? "hv" : "linear" }
+        },
+        {
+          x: [fmtISO(startDate), fmtISO(expiryDate)], y: [0, tier.credit],
+          name: "Target Pace", mode: "lines",
+          line: { color: "#666666", width: 1.5, dash: "dot" }
+        },
+        {
+          x: [fmtISO(startDate), fmtISO(expiryDate)], y: [0, proj12],
+          name: "Projection", mode: "lines",
+          line: { color: "#EAEAEA", width: 1.5, dash: "dash" }
+        }
+      ];
+
+      const layout = {
+        paper_bgcolor: "rgba(255,255,255,0)",
+        plot_bgcolor: "rgba(255,255,255,0)",
+        font: { color: "#666666", size: 11 },
+        showlegend: false,
+        margin: { l: 60, r: 16, t: 20, b: 36 },
+        xaxis: { gridcolor: "#ECECEC", showgrid: false, zeroline: false },
+        yaxis: {
+          gridcolor: "#ECECEC", zeroline: false, tickprefix: "CHF ",
+          range: [0, Math.max(tier.credit * 1.08, proj12 * 1.05)]
+        },
+        shapes: [
+          {
+            type: "line", xref: "paper", x0: 0, x1: 1, y0: tier.deposit, y1: tier.deposit,
+            line: { color: "#22C55E", width: 1.3, dash: "dot" }
+          },
+          {
+            type: "line", xref: "paper", x0: 0, x1: 1, y0: tier.credit, y1: tier.credit,
+            line: { color: "#555555", width: 1 }
+          }
+        ],
+        annotations: [
+          {
+            xref: "paper", x: 0.01, y: tier.deposit, yshift: 10, showarrow: false,
+            text: `Break-Even · CHF ${tier.deposit.toLocaleString("en-CH")}`,
+            font: { color: "#22C55E", size: 11 }, xanchor: "left"
+          },
+          {
+            xref: "paper", x: 0.01, y: tier.credit, yshift: 10, showarrow: false,
+            text: `Max Credit · CHF ${tier.credit.toLocaleString("en-CH")}`,
+            font: { color: "#666666", size: 11 }, xanchor: "left"
+          }
+        ]
+      };
+
+      Plotly.react("chart", traces, layout, { displayModeBar: false, responsive: true });
+    }
+
+    async function init() {
+      try {
+        const res = await fetch(`${CSV_URL}?v=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error("Fetch failed");
+        allTrips = parseCSV(await res.text());
+      } catch {
+        allTrips = [];
+      }
+
+      const start = allTrips.length ? allTrips[0].dateObj : new Date();
+      document.getElementById("startDate").value = fmtISO(start);
+      defaultSpent = Number(allTrips.reduce((s, t) => s + t.total, 0).toFixed(2));
+      document.getElementById("spent").value = defaultSpent.toFixed(2);
+
+      document.getElementById("tier").addEventListener("change", update);
+      document.getElementById("startDate").addEventListener("change", () => {
+        const sd = new Date(document.getElementById("startDate").value + "T00:00:00");
+        const ed = new Date(sd); ed.setDate(ed.getDate() + 365);
+        const sum = allTrips.filter(t => t.dateObj >= sd && t.dateObj <= ed).reduce((s, t) => s + t.total, 0);
+        document.getElementById("spent").value = sum.toFixed(2);
+        update();
+      });
+      document.getElementById("spent").addEventListener("input", update);
+      update();
+    }
+
+    init();
+  </script>
+</body>
+</html>
